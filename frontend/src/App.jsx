@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from "react";
-import { Send, Bot, User, BookOpen, Loader2 } from "lucide-react";
+import { Send, Bot, User, BookOpen, Loader2, LogOut } from "lucide-react";
 import Sidebar from "./components/Sidebar";
+import AuthForm from "./components/AuthForm";
 import {
+  getCurrentUser,
+  logoutUser,
   uploadPDFs,
   getDocuments,
   askQuestionAPI,
@@ -9,6 +12,8 @@ import {
 } from "./api/api";
 
 export default function App() {
+  const [user, setUser] = useState(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [documents, setDocuments] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
@@ -17,30 +22,61 @@ export default function App() {
   const [loadingAnswer, setLoadingAnswer] = useState(false);
   const chatEndRef = useRef(null);
 
+  // 1. Check active cookie session on page load
+  useEffect(() => {
+    const verifySession = async () => {
+      try {
+        const data = await getCurrentUser();
+        setUser(data.user);
+      } catch {
+        setUser(null);
+      } finally {
+        setCheckingAuth(false);
+      }
+    };
+    verifySession();
+  }, []);
+
   const fetchDocs = async () => {
     try {
-      const res = await getDocuments();
-      setDocuments(res.data.documents || []);
+      const data = await getDocuments();
+      setDocuments(data.documents || []);
     } catch (err) {
       console.error("Failed to fetch documents:", err);
     }
   };
 
+  // 2. Fetch documents only after user logs in
   useEffect(() => {
-    fetchDocs();
-  }, []);
+    if (user) {
+      fetchDocs();
+    }
+  }, [user]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loadingAnswer]);
 
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch (err) {
+      console.error("Logout error:", err);
+    } finally {
+      setUser(null);
+      setDocuments([]);
+      setMessages([]);
+      setStatusMsg("");
+    }
+  };
+
   const handleUpload = async (files) => {
     setUploading(true);
     setStatusMsg("");
     try {
-      const res = await uploadPDFs(files);
+      const data = await uploadPDFs(files);
       setStatusMsg(
-        `Uploaded ${res.data.files_processed.length} file(s) (${res.data.total_chunks_stored} chunks).`
+        `Uploaded ${data.files_processed.length} file(s) (${data.total_chunks_stored} chunks).`
       );
       await fetchDocs();
     } catch (err) {
@@ -60,7 +96,7 @@ export default function App() {
       setMessages([]);
       setStatusMsg("All documents cleared.");
     } catch (err) {
-      console.log(err)
+      console.error(err);
       setStatusMsg("Failed to clear documents.");
     }
   };
@@ -75,13 +111,13 @@ export default function App() {
     setLoadingAnswer(true);
 
     try {
-      const res = await askQuestionAPI(trimmed);
+      const data = await askQuestionAPI(trimmed);
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: res.data.answer,
-          sources: res.data.sources || [],
+          content: data.answer,
+          sources: data.sources || [],
         },
       ]);
     } catch (err) {
@@ -100,6 +136,19 @@ export default function App() {
     }
   };
 
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-indigo-400" />
+        Loading workspace...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthForm onAuthSuccess={(loggedInUser) => setUser(loggedInUser)} />;
+  }
+
   return (
     <div className="flex flex-col md:flex-row h-screen bg-slate-950 text-slate-100">
       <Sidebar
@@ -112,6 +161,20 @@ export default function App() {
 
       {/* Chat Area */}
       <main className="flex-1 flex flex-col h-full overflow-hidden">
+        {/* Top Auth Bar */}
+        <header className="px-6 py-3 border-b border-slate-800 bg-slate-900/50 flex items-center justify-between">
+          <span className="text-sm text-slate-400">
+            Welcome, <strong className="text-white">{user.name}</strong>
+          </span>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-500/20 hover:text-red-400 border border-slate-700 text-slate-300 transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Logout
+          </button>
+        </header>
+
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto">
