@@ -1,77 +1,62 @@
-# DocIntel RAG — Multi-PDF Document Intelligence System
+# DocIntel RAG — Multilingual Document Intelligence System
 
-A full-stack **Retrieval-Augmented Generation (RAG)** web application built with the **MERN stack** that lets users upload multiple PDF documents and ask questions in **English, Hindi, or Hinglish**, returning strictly grounded answers with exact **document name, page number, and similarity match score**.
+A full-stack **Retrieval-Augmented Generation (RAG)** application that allows authenticated users to upload multiple PDF documents and ask questions in **English, Hindi, or Hinglish**. Answers are strictly grounded in the uploaded documents with **exact file name, page number, and similarity score citations**, backed by a **2-layer hallucination control** pipeline.
+
+## Live Demo & Links
+* **Live Frontend (Vercel):** https://rag-app-seven-rho.vercel.app
+* **Live Backend API (Render):** https://rag-app-8uwh.onrender.com
+* **Demo Video (Max 5 mins):** `[Paste Your Google Drive / Loom / YouTube Unlisted Link Here]`
+
+---
 
 ## Key Features
-- **Multi-PDF Ingestion:** Upload one or multiple PDFs simultaneously using `multer` (in-memory processing) and `pdf-parse` for page-by-page text extraction.
-- **Context-Preserving Chunking:** Splits text into 800-character chunks with a 150-character overlap while retaining exact `source` filename and `page` metadata.
-- **Local Zero-Cost Embeddings:** Generates 384-dimensional vector embeddings locally using `@xenova/transformers` (`Xenova/all-MiniLM-L6-v2`).
-- **MongoDB Atlas Vector Search:** Performs fast cosine-similarity semantic retrieval using Atlas `$vectorSearch`.
-- **2-Layer Hallucination Control:**
-  1. **Similarity Threshold (`>= 0.58`):** Filters out irrelevant chunks before calling the LLM.
-  2. **Strict Grounding Prompt (`temperature: 0.1`):** Instructs the LLM to answer *only* from retrieved excerpts and refuse out-of-context queries without generating fake citations.
-- **Multilingual Support (English, Hindi & Hinglish):** Translates non-English queries internally for high-accuracy vector search and replies in the user's original language/script.
+* **Multi-PDF Ingestion:** Upload up to 10 PDFs at once using in-memory `multer` streaming and page-by-page extraction (`pdf-parse`).
+* **Sliding-Window Chunking:** Splits extracted text into **800-character chunks** with a **150-character overlap** to preserve sentence boundaries and context.
+* **Local Semantic Embeddings:** Generates **384-dimensional vectors** locally using `@xenova/transformers` (`Xenova/all-MiniLM-L6-v2`) with zero external embedding API cost.
+* **Cloud Vector Search:** Uses **MongoDB Atlas Vector Search** (`$vectorSearch` with Cosine Similarity) for persistent, scalable top-K retrieval.
+* **Multilingual Querying:** Translates Hindi/Hinglish queries into English (`temperature: 0`) for high-accuracy vector search, then generates the final answer in the user's original language.
+* **2-Layer Hallucination Control:**
+  1. **Similarity Threshold (`>= 0.58`):** Rejects irrelevant queries before calling the LLM (saves latency and cost).
+  2. **Strict Grounding + `[NOT_FOUND]` Tag (`temperature: 0.1`):** Prevents fabricated answers and suppresses fake citations when context is insufficient.
+* **Secure Authentication:** Full Register/Login/Logout flow using `bcryptjs`, `jsonwebtoken`, and **HTTP-only cookies** (`sameSite: "none"`, `secure: true` for cross-origin production).
 
-## Tech Stack
-- **Frontend:** React (Vite), Tailwind CSS (`@tailwindcss/vite`), Axios, Lucide React
-- **Backend:** Node.js, Express.js (ES Modules), Multer, `pdf-parse`
-- **Database & Vector Store:** MongoDB Atlas + Atlas Vector Search (`vector_index`)
-- **AI / ML:** `@xenova/transformers` (`all-MiniLM-L6-v2`), Groq SDK (`openai/gpt-oss-20b`)
+---
 
-## Architecture Pipeline
-1. **Ingestion:** `PDF Upload` → `Page-by-Page Text Extraction` → `Chunking (800 chars, 150 overlap)` → `384-dim Local Embeddings` → `MongoDB Atlas`
-2. **Retrieval & Q&A:** `User Query` → `Query Translation & Language Detection` → `Query Embedding` → `Atlas $vectorSearch (Cosine)` → `Score Threshold (>= 0.58)` → `Groq LLM Grounded Generation` → `Answer + Citations`
+## System Architecture Diagram
 
-## API Endpoints
-| Method | Endpoint | Description |
+```mermaid
+flowchart TD
+    User["User (React + Vite + Tailwind)"] -->|HTTP-only JWT Cookie| Auth["Express Auth Middleware (requireAuth)"]
+
+    subgraph Ingestion["1. PDF Ingestion Pipeline (/api/documents/upload)"]
+        Auth --> Multer["Multer Memory Storage"]
+        Multer --> PDF["pdf-parse (Page-by-Page Extraction)"]
+        PDF --> Chunk["Text Chunker (800 chars, 150 overlap)"]
+        Chunk --> Embed1["Local @xenova/transformers (all-MiniLM-L6-v2, 384-dim)"]
+        Embed1 --> Atlas[(MongoDB Atlas + vector_index)]
+    end
+
+    subgraph Query["2. Multilingual RAG & Hallucination Control (/api/documents/ask)"]
+        Auth --> Trans["Groq LLM: translateQuery (temp: 0) -> English Query + Language"]
+        Trans --> Embed2["Local Embedding (384-dim Query Vector)"]
+        Embed2 --> Search["MongoDB $vectorSearch (Cosine Similarity, Top-4)"]
+        Atlas -.-> Search
+        Search --> Layer1{"Layer 1: Score >= 0.58?"}
+        Layer1 -- No --> Refusal1["Return Not-Found in User Language (sources: [])"]
+        Layer1 -- Yes --> LLM["Layer 2: Groq LLM (temp: 0.1, Strict Grounding Prompt)"]
+        LLM --> Check{"Contains [NOT_FOUND]?"}
+        Check -- Yes --> Refusal2["Return Refusal (Hide Citations)"]
+        Check -- No --> Answer["Return Grounded Answer + File, Page & Score Citations"]
+    end
+```
+
+---
+
+## Architectural Decisions & Tech Stack Justification
+
+The assignment suggested Python/FastAPI/ChromaDB/OpenAI while allowing justified technical choices. This implementation uses the **MERN + Local Transformers + Groq** stack for the following reasons:
+
+| Component | Chosen Technology | Why It Was Chosen |
 | :--- | :--- | :--- |
-| `POST` | `/api/documents/upload` | Upload & index one or more PDF files (`form-data`, key: `files`) |
-| `GET` | `/api/documents/list` | Get list of all indexed PDF filenames |
-| `POST` | `/api/documents/search` | Run raw semantic vector search against stored chunks |
-| `POST` | `/api/documents/ask` | Ask a question and get a grounded answer with citations |
-| `DELETE` | `/api/documents/clear` | Clear all indexed document chunks from MongoDB |
-
-## Local Setup
-
-### 1. Clone the Repository
-```bash
-git clone <your-repo-url>
-cd rag-mern-app
-```
-
-### 2. Backend Setup
-```bash
-cd backend
-npm install
-```
-Create a `.env` file inside `backend/`:
-```env
-PORT=5000
-MONGO_URI=your_mongodb_atlas_connection_string
-GROQ_API_KEY=your_groq_api_key
-```
-Create a Vector Search Index named **`vector_index`** on your MongoDB Atlas `chunks` collection:
-```json
-{
-  "fields": [
-    {
-      "type": "vector",
-      "path": "embedding",
-      "numDimensions": 384,
-      "similarity": "cosine"
-    }
-  ]
-}
-```
-Start the backend server:
-```bash
-npm run dev
-```
-
-### 3. Frontend Setup
-```bash
-cd ../frontend
-npm install
-npm run dev
-```
-Open `http://localhost:5173` in your browser.
+| **Backend** | Node.js + Express | Unified JavaScript ecosystem across frontend and backend with non-blocking async I/O for file uploads and LLM streaming. |
+| **Vector Database** | MongoDB Atlas Vector Search | Cloud-native persistent storage — document metadata, user auth, and 384-dim vectors live in one managed database without local file-system persistence issues on cloud hosts
