@@ -1,4 +1,8 @@
-import { pipeline } from "@xenova/transformers";
+import { pipeline, env } from "@xenova/transformers";
+
+if (process.env.VERCEL) {
+  env.cacheDir = "/tmp/.cache";
+}
 
 let extractor = null;
 
