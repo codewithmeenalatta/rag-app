@@ -1,6 +1,6 @@
 import Groq from "groq-sdk";
 
-const MODEL = "llama-3.3-70b-versatile";
+const MODEL = "openai/gpt-oss-120b";
 
 /**
  * Step 1: Translates the user's question into an English search query
@@ -26,7 +26,7 @@ Return ONLY raw JSON, no markdown or extra text.`,
       { role: "user", content: question },
     ],
     temperature: 0,
-    max_tokens: 256,
+    max_tokens: 512,
     response_format: { type: "json_object" },
   });
 
@@ -92,7 +92,7 @@ STRICT RULES:
       { role: "user", content: userPrompt },
     ],
     temperature: 0.1,
-    max_tokens: 1024,
+    max_tokens: 2048,
   });
 
   const rawAnswer =
