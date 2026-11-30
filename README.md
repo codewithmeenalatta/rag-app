@@ -64,4 +64,4 @@ The assignment suggested Python/FastAPI/ChromaDB/OpenAI while allowing justified
 
 ## System Architecture
 
-![DocIntel RAG Architecture](images/docintel-rag-architecture.png)
+![DocIntel RAG Architecture](images/DocIntelRAGSystemArchitecture.png)
