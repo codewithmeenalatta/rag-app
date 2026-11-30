@@ -60,3 +60,8 @@ The assignment suggested Python/FastAPI/ChromaDB/OpenAI while allowing justified
 | :--- | :--- | :--- |
 | **Backend** | Node.js + Express | Unified JavaScript ecosystem across frontend and backend with non-blocking async I/O for file uploads and LLM streaming. |
 | **Vector Database** | MongoDB Atlas Vector Search | Cloud-native persistent storage — document metadata, user auth, and 384-dim vectors live in one managed database without local file-system persistence issues on cloud hosts
+
+
+## System Architecture
+
+![DocIntel RAG Architecture](images/docintel-rag-architecture.png)

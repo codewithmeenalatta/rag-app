@@ -12,10 +12,10 @@ import { requireAuth } from "../middlewares/authMiddleware.js";
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
-// Saare document routes protected hain
+
 router.use(requireAuth);
 
-router.post("/upload", upload.array("files", 10), uploadDocuments);
+router.post("/upload",  upload.array("files", 10), uploadDocuments);
 router.post("/search", searchDocuments);
 router.post("/ask", askQuestion);
 router.get("/list", getUploadedDocuments);

@@ -103,7 +103,7 @@ export const askQuestion = async (req, res) => {
     // 1. Multilingual query ko English mein translate karo semantic search ke liye
     const { englishQuery, language } = await translateQuery(question);
 
-    // 2. Translated English query se vector search karo
+    // 2. Translated English query s
     const queryVector = await generateEmbedding(englishQuery);
     const matches = await Chunk.aggregate([
       {
