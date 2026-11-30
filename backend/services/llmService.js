@@ -81,7 +81,7 @@ STRICT RULES:
 3. If the context does not contain enough information to answer the question, start your response with [NOT_FOUND] followed by a polite refusal in the user's language.
    Example (Hinglish): "[NOT_FOUND] Mujhe uploaded documents mein is sawal ka jawab nahi mila."
    Example (English): "[NOT_FOUND] I could not find the answer to this question in the uploaded documents."
-4. Keep your answer clear, accurate, and concise. Mention the source document and page number when relevant.`;
+4. Keep your answer clear, accurate, and concise. Write in plain text ONLY — do NOT use Markdown formatting (no **bold** or *italics*) and do NOT include inline 【Excerpt】 or [Excerpt] tags, as source citations are displayed separately below the answer.`;
 
   const userPrompt = `Context:\n${contextText}\n\nUser Question: ${originalQuestion}\n\nAnswer:`;
 
